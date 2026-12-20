@@ -29,17 +29,80 @@ Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assess
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    user(["User"])
+
+    subgraph client["Client: React 19 + Vite (src/)"]
+        direction TB
+        ui["UI: Garden · Calendar · Settings<br/>Add plant · Plant detail"]
+        auth["AuthContext"]
+        services["Services<br/>geminiService · cloudSync · notificationService"]
+        utils["Pure utils<br/>calendar and scheduling logic"]
+        ui --> auth
+        ui --> services
+        ui --> utils
+    end
+
+    subgraph shells["Delivery"]
+        direction TB
+        pwa["PWA in the browser<br/>manifest + service worker"]
+        cap["Capacitor 8 shell<br/>Android · iOS"]
+        native["Native plugins<br/>Local Notifications · Haptics<br/>Status Bar · Splash Screen"]
+        cap --> native
+    end
+
+    subgraph vercel["Vercel"]
+        direction TB
+        hosting["Static hosting (dist/)"]
+        api["Serverless functions (api/)<br/>/api/identify · /api/reanalyze · /api/growth<br/>holds GEMINI_API_KEY, retries on 429/503"]
+    end
+
+    subgraph firebase["Firebase"]
+        direction TB
+        fauth["Firebase Auth<br/>Google · Email/Password"]
+        firestore[("Cloud Firestore<br/>users/{uid}/plants/{plantId}<br/>photos stored as base64")]
+    end
+
+    gemini["Google Gemini API<br/>gemini-flash-latest"]
+
+    user --> pwa
+    user --> cap
+    pwa --> client
+    cap --> client
+    hosting -. serves app .-> pwa
+    services -- "fetch: photo + prompt" --> api
+    api -- "REST" --> gemini
+    auth -- "sign in" --> fauth
+    services -- "setDoc / onSnapshot<br/>real-time sync" --> firestore
+    services -- "reminders" --> native
 ```
-┌──────────────────────────┐      HTTPS       ┌───────────────────────────┐      ┌────────────┐
-│  React PWA / Capacitor   │ ───────────────► │  Vercel functions (api/)  │ ───► │   Gemini   │
-│  (src/)                  │  /api/identify   │  identify · reanalyze ·   │      │    API     │
-│                          │  /api/reanalyze  │  growth                   │      └────────────┘
-│                          │  /api/growth     └───────────────────────────┘
-│                          │
-│                          │  onSnapshot / setDoc   ┌──────────────────────────────┐
-│                          │ ─────────────────────► │ Firestore                    │
-│                          │                        │ users/{uid}/plants/{plantId} │
-└──────────────────────────┘                        └──────────────────────────────┘
+
+**Identifying a plant, step by step**
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant A as App (React)
+    participant F as Vercel /api/identify
+    participant G as Gemini
+    participant D as Firestore
+
+    U->>A: Take or upload a photo
+    A->>A: Compress image to base64
+    A->>F: POST photo
+    F->>G: Prompt + image (API key stays server-side)
+    G-->>F: Species, health, care plan (JSON)
+    F-->>A: IdentificationResult
+    alt Not a plant
+        A-->>U: Friendly error, try again
+    else Plant identified
+        A-->>U: Result card with care schedule
+        U->>A: Save to garden
+        A->>D: setDoc users/{uid}/plants/{id}
+        D-->>A: onSnapshot update (all devices)
+        A->>A: Schedule watering and seasonal reminders
+    end
 ```
 
 - **The Gemini API key never reaches the browser.** The client calls small serverless functions that hold the key and call Gemini, with retry and backoff on 429/503 responses.
