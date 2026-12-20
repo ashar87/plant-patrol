@@ -13,7 +13,12 @@ export interface Plant {
   healthStatus: PlantHealth;
   careSchedule: CareSchedule;
   history: CareEvent[];
-  growthLog: GrowthMilestone[];
+  /**
+   * Legacy only. Growth photos now live in users/{uid}/plants/{id}/growth/{milestoneId}.
+   * Old plant documents may still hold this array until cloudSync migrates it; it is never
+   * written to the plant document and is always [] on plants from subscribeToPlants.
+   */
+  growthLog?: GrowthMilestone[];
   reminders?: {
     watering: boolean;
     pruningFertilizing: boolean;

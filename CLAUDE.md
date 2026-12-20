@@ -58,6 +58,7 @@ Tab switching (`'garden' | 'calendar' | 'settings'`) only applies when `view ===
 | `currentImage` | string | base64 of the uploaded photo |
 | `analysisResult` | `IdentificationResult` | Gemini output for the current upload |
 | `selectedPlant` | `Plant` | Plant shown in the detail view |
+| `growthLog` | `GrowthMilestone[]` | Growth photos of the selected plant, live from its `growth` subcollection via `subscribeToGrowthLog` |
 | `uploadError` | `UploadError \| null` | `{ kind: 'not_a_plant' }` or `{ kind: 'api_error'; message }` — shown in-place inside the 'analyzing' view instead of navigating away |
 | `manualOverride` | `{ commonName, species } \| null` | User-corrected name after "Not X?" panel |
 | `isReanalyzing` | boolean | Gemini reanalysis in progress |
@@ -80,7 +81,9 @@ dashboard ──(FAB click)──► add ──(upload)──► analyzing ─�
 
 Plants are stored in Firestore at `users/{uid}/plants/{plantId}` and kept in sync via `subscribeToPlants` (a Firestore `onSnapshot` listener set up in a `useEffect`). All mutations go through `syncPlantToCloud`, which has a 10-second timeout to surface Firestore misconfiguration.
 
-**Image storage:** `uploadPlantImage` in `cloudSync.ts` is intentionally a no-op — it returns the compressed base64 string directly. Images are stored as base64 inside Firestore documents. Firebase Storage was bypassed due to free-tier regional constraints.
+**Image storage:** `uploadPlantImage` in `cloudSync.ts` is intentionally a no-op — it returns the compressed base64 string directly. Images are stored as base64 inside Firestore documents. Firebase Storage was bypassed due to free-tier regional constraints. The plant's main photo stays on the plant document; each growth photo is its own document at `users/{uid}/plants/{plantId}/growth/{milestoneId}`, so the number of growth photos is not limited by Firestore's 1 MiB document cap.
+
+**Legacy growth photos:** older plant documents hold growth photos in a `growthLog` array. `subscribeToPlants` spots these and calls `migrateLegacyGrowthLog`, which copies each photo into the subcollection and deletes the array in one atomic batch (idempotent: photo ids are kept). `syncPlantToCloud` writes with `mergeFields` and never writes `growthLog`, so a save that races the migration cannot drop photos.
 
 ### AI Services (`src/services/geminiService.ts` + `api/`)
 
@@ -114,14 +117,17 @@ Scheduling is fire-and-forget with no persistence. Cancels any existing notifica
 
 ### Cloud Sync (`src/services/cloudSync.ts`)
 
-Firestore path: `users/{userId}/plants/{plantId}`
+Firestore paths: `users/{userId}/plants/{plantId}` and `users/{userId}/plants/{plantId}/growth/{milestoneId}`. Security rules are in `firestore.rules` (owner-only access to `users/{uid}/plants/**`, matching the live rules).
 
 | Function | Behaviour |
 |---|---|
 | `uploadPlantImage(...)` | No-op — returns base64 directly; Firebase Storage not used |
-| `syncPlantToCloud(userId, plant)` | `setDoc` with 10-second timeout via `Promise.race` |
-| `deletePlantFromCloud(userId, plantId)` | `deleteDoc`; does **not** delete Storage assets (none exist) |
-| `subscribeToPlants(userId, callback)` | `onSnapshot` listener; sorts by `addedAt` descending; returns unsubscribe fn |
+| `syncPlantToCloud(userId, plant)` | `setDoc` with `mergeFields` (all fields except `growthLog`; undefined fields dropped) and a 10-second timeout |
+| `addGrowthMilestone(userId, plantId, milestone)` | Writes one growth photo document; 10-second timeout |
+| `subscribeToGrowthLog(userId, plantId, callback)` | `onSnapshot` on the growth subcollection, newest first; returns unsubscribe fn |
+| `migrateLegacyGrowthLog(userId, plantId, legacyLog)` | Batch: copy embedded photos to the subcollection + delete `growthLog` field |
+| `deletePlantFromCloud(userId, plantId)` | Deletes the plant's growth photo documents, then the plant document |
+| `subscribeToPlants(userId, callback)` | `onSnapshot` listener; migrates legacy `growthLog` arrays; delivers plants with `growthLog: []`; sorts by `addedAt` descending; returns unsubscribe fn |
 
 ### Calendar Utilities (`src/utils/calendarUtils.ts`)
 
@@ -173,7 +179,7 @@ interface Plant {
   healthStatus: PlantHealth;
   careSchedule: CareSchedule;
   history: CareEvent[];
-  growthLog: GrowthMilestone[];
+  growthLog?: GrowthMilestone[]; // legacy only; photos live in the growth subcollection
   reminders?: { watering: boolean; pruningFertilizing: boolean; lastNotifiedAt?: number };
 }
 
@@ -240,7 +246,7 @@ Vitest + jsdom + `@testing-library/react`. Tests are colocated with source files
 | Test file | Coverage |
 |---|---|
 | `geminiService.test.ts` | Plant ID (success, empty response, 503 retry × 3, non-transient errors, base64 stripping, isPlant flag, growth analysis) |
-| `cloudSync.test.ts` | uploadPlantImage no-op, syncPlantToCloud path + timeout, delete, subscribe + sort |
+| `cloudSync.test.ts` | uploadPlantImage no-op, syncPlantToCloud path + mergeFields + timeout + size with 50 photos, growth subcollection add/subscribe, legacy growthLog migration, delete with photos, subscribe + sort |
 | `firebase.test.ts` | Google sign-in, email login/register, error code mapping |
 | `calendarUtils.test.ts` | getDaysUntilWatering, getWateringGroup, groupPlantsByWateringSchedule sort, filterPlantsByLocation |
 | `BottomNav.test.tsx` | Tab rendering, aria-selected, onTabChange callback |
