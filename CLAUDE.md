@@ -104,7 +104,7 @@ The Gemini API key lives **server-side only**. The client calls a backend proxy;
 **Auth:** `identify`, `reanalyze` and `growth` each start with an inlined `requireUser()` block (duplicated on purpose, see above) that verifies the Bearer token with `jose` against Google's securetoken JWKS: RS256, issuer `https://securetoken.google.com/<projectId>`, audience `<projectId>`, non-empty `sub`. Missing/invalid token → 401 before Gemini is called. Order is 405 (method) → auth → 400 (body). If you change the block, change it in all three files. `api/health.ts` stays public (returns only ok/hasGeminiKey/timestamp/nodeVersion). Never put tests in `api/` — Vercel deploys every file there as a function; API tests live in `tests/`.
 - `api/identify.ts` — POSTs image to Gemini, returns `IdentificationResult`. Retries up to 3× on 503/429 with 1500ms × attempt backoff.
 - `api/reanalyze.ts` — Re-runs analysis with a user-confirmed plant name; forces `commonName`/`species` onto the result.
-- `api/growth.ts` — Compares up to 3 past images against the current photo to detect growth.
+- `api/growth.ts` — Compares up to 3 past images against the current photo to detect growth. `App.tsx` picks them with `selectPastGrowthImages` (the plant's original photo plus its growth photos, newest 3, oldest first).
 
 **Model:** Always use `gemini-flash-latest`. Do not hardcode a specific version — the `-latest` alias always resolves to the current stable Flash model.
 
@@ -147,6 +147,8 @@ Pure, framework-free functions — unit-tested independently of React:
 - `getWateringGroup(daysUntil)` → `'overdue' | 'today' | 'tomorrow' | 'upcoming'`
 - `groupPlantsByWateringSchedule(plants, now?)` → Record of the 4 groups, sorted within each
 - `filterPlantsByLocation(plants, filter)` → filters by `plant.location`; plants with `undefined` location are excluded from `'indoor'` / `'outdoor'` filters
+
+`src/utils/growthUtils.ts`: `selectPastGrowthImages(plantImage, growthLog, max = 3)` → earlier photos to send to `/api/growth`, oldest first, with the original plant photo counted as the oldest.
 
 ---
 
@@ -261,6 +263,7 @@ Vitest + jsdom + `@testing-library/react`. Tests are colocated with source files
 | `cloudSync.test.ts` | uploadPlantImage no-op, syncPlantToCloud path + mergeFields + timeout + size with 50 photos, growth subcollection add/subscribe, legacy growthLog migration, delete with photos, subscribe + sort |
 | `firebase.test.ts` | Google sign-in, email login/register, error code mapping |
 | `calendarUtils.test.ts` | getDaysUntilWatering, getWateringGroup, groupPlantsByWateringSchedule sort, filterPlantsByLocation |
+| `growthUtils.test.ts` | selectPastGrowthImages ordering, original photo, limit of 3, missing images |
 | `BottomNav.test.tsx` | Tab rendering, aria-selected, onTabChange callback |
 | `CalendarView.test.tsx` | Empty state, group headers, plant cards, Water button interactions, stopPropagation |
 | `SettingsView.test.tsx` | Rendering, notification toggle, sign-out |

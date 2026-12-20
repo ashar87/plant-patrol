@@ -18,6 +18,7 @@ import CalendarView from './components/CalendarView';
 import SettingsView from './components/SettingsView';
 import { filterPlantsByLocation, parseFrequencyToDays, calculateNextSeasonalCareDate } from './utils/calendarUtils';
 import { setTimeOnDate } from './utils/timeUtils';
+import { selectPastGrowthImages } from './utils/growthUtils';
 import { App as CapApp } from '@capacitor/app';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -594,7 +595,8 @@ function AppContent() {
         }
 
         setLoadingMessage('Analyzing growth journey...');
-        const analysis = await analyzeGrowth(base64, []);
+        // Compare against the plant's original photo and its latest growth photos (up to 3)
+        const analysis = await analyzeGrowth(base64, selectPastGrowthImages(selectedPlant.image, growthLog));
         console.log("Growth analysis result:", analysis);
         
         const milestoneId = Math.random().toString(36).substring(7);
