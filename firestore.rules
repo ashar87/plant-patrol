@@ -1,30 +1,9 @@
 rules_version = '2';
-
-// PlantPatrol Firestore rules.
-//
-// Each signed-in user owns everything under users/{uid}/plants and nothing
-// else. Any path not matched below is denied by default, so this also blocks
-// listing other users, reading the users/{uid} parent doc and any stray
-// top-level collection.
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
-    }
-
-    match /users/{userId}/plants/{plantId} {
-      allow read, delete: if isOwner(userId);
-
-      // The app writes each plant at users/{uid}/plants/{plant.id}, so the
-      // stored id must match the document id.
-      allow create, update: if isOwner(userId)
-        && request.resource.data.id == plantId;
-
-      // Growth photos, one doc per milestone. Owner only.
-      match /growth/{entryId} {
-        allow read, write: if isOwner(userId);
-      }
+    // Only allow users to read/write to their own specific user folder
+    match /users/{userId}/plants/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

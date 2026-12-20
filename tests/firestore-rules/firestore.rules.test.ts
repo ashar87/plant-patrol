@@ -1,6 +1,7 @@
 /**
  * Firestore security rules tests. Run with `npm run test:rules`, which starts
- * the Firestore emulator (needs Java 21+) and loads ./firestore.rules.
+ * the Firestore emulator (needs Java 21+) and loads ./firestore.rules, which
+ * mirrors the rules live in the Firebase console.
  */
 
 import { readFileSync } from 'node:fs';
@@ -57,6 +58,9 @@ afterAll(async () => {
 });
 
 describe('owner access to their own plants', () => {
+  it('can create a plant', async () => {
+    await assertSucceeds(setDoc(doc(db(ALICE), 'users/alice/plants/p9'), plant('p9')));
+  });
   it('can read a plant', async () => {
     await assertSucceeds(getDoc(doc(db(ALICE), 'users/alice/plants/p1')));
   });
@@ -65,9 +69,6 @@ describe('owner access to their own plants', () => {
     await assertSucceeds(getDocs(collection(db(ALICE), 'users/alice/plants')));
   });
 
-  it('can create a plant whose id matches the doc id', async () => {
-    await assertSucceeds(setDoc(doc(db(ALICE), 'users/alice/plants/p9'), plant('p9')));
-  });
 
   it('can update a plant', async () => {
     await assertSucceeds(updateDoc(doc(db(ALICE), 'users/alice/plants/p1'), { commonName: 'Monty' }));
@@ -81,13 +82,7 @@ describe('owner access to their own plants', () => {
     await assertSucceeds(deleteDoc(doc(db(ALICE), 'users/alice/plants/p1')));
   });
 
-  it('cannot create a plant whose id does not match the doc id', async () => {
-    await assertFails(setDoc(doc(db(ALICE), 'users/alice/plants/p9'), plant('something-else')));
-  });
 
-  it('cannot change a plant id on update', async () => {
-    await assertFails(updateDoc(doc(db(ALICE), 'users/alice/plants/p1'), { id: 'p2' }));
-  });
 });
 
 describe('another signed-in user', () => {

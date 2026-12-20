@@ -79,7 +79,7 @@ dashboard ──(FAB click)──► add ──(upload)──► analyzing ─�
                                     (retry → add | back → dashboard)
 ```
 
-**Firestore rules (`firestore.rules`, wired up in `firebase.json`):** a signed-in user may read/write/delete only `users/{their uid}/plants/{plantId}`, and creates/updates must keep `data.id == plantId`. The `growth/{entryId}` subcollection under each plant is owner-only too (ready for growth photos moving out of the plant doc). Everything else (including the `users/{uid}` parent doc) is denied. Deploy with `npx firebase deploy --only firestore:rules`.
+**Firestore rules (`firestore.rules`, wired up in `firebase.json`, same as the rules live in the console):** a signed-in user may read/write only `users/{their uid}/plants/**`, which includes the `growth` subcollection under each plant. Everything else (including the `users/{uid}` parent doc) is denied by default. Deploy with `npx firebase deploy --only firestore:rules`.
 
 Plants are stored in Firestore at `users/{uid}/plants/{plantId}` and kept in sync via `subscribeToPlants` (a Firestore `onSnapshot` listener set up in a `useEffect`). All mutations go through `syncPlantToCloud`, which has a 10-second timeout to surface Firestore misconfiguration.
 
@@ -245,7 +245,7 @@ Vitest + jsdom + `@testing-library/react`. Tests are colocated with source files
 |---|---|
 | `geminiService.test.ts` | Plant ID (success, empty response, 503 retry × 3, non-transient errors, base64 stripping, isPlant flag, growth analysis), Bearer token sent, no call when signed out |
 | `tests/api-auth.test.ts` | Each `api/` handler: valid token accepted; missing/non-Bearer/malformed/expired/wrong-audience/wrong-issuer/unknown-key/no-sub tokens → 401 with no Gemini call; missing project ID → 500. Swaps Google's JWKS for a local key pair via `vi.mock('jose')` |
-| `tests/firestore-rules/firestore.rules.test.ts` | Rules: owner CRUD, id must match doc id, other users and signed-out visitors denied, everything outside `users/{uid}/plants` denied. Excluded from `npm test`; run with `npm run test:rules` |
+| `tests/firestore-rules/firestore.rules.test.ts` | Rules: owner CRUD incl. growth subcollection, other users and signed-out visitors denied, everything outside `users/{uid}/plants` denied. Excluded from `npm test`; run with `npm run test:rules` |
 | `cloudSync.test.ts` | uploadPlantImage no-op, syncPlantToCloud path + timeout, delete, subscribe + sort |
 | `firebase.test.ts` | Google sign-in, email login/register, error code mapping |
 | `calendarUtils.test.ts` | getDaysUntilWatering, getWateringGroup, groupPlantsByWateringSchedule sort, filterPlantsByLocation |
