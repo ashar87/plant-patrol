@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="600" height="750">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9E4D8"/><stop offset="1" stop-color="#DCD5C5"/></linearGradient>
+<linearGradient id="pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D8D5CB"/><stop offset=".45" stop-color="#F8F7F3"/><stop offset="1" stop-color="#D8D5CB"/></linearGradient>
+<radialGradient id="light" cx=".3" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="600" height="750" fill="url(#bg)"/>
+<rect width="600" height="750" fill="url(#light)"/>
+<rect y="560" width="600" height="190" fill="#C9BFAC"/>
+<ellipse cx="300" cy="690" rx="170" ry="22" fill="#000" opacity=".12"/>
+<path d="M300 525 Q288 462.8 228.9 324.5" stroke="#4F7B3A" stroke-width="6" fill="none"/><g transform="translate(228.9 324.5) rotate(-20)">
+<clipPath id="ml0"><path d="M0 0 C -82.48016239225399 -16.496032478450797 -87.97883988507093 -104.47487236352171 0 -115.47222734915559 C 87.97883988507093 -104.47487236352171 82.48016239225399 -16.496032478450797 0 0 Z"/></clipPath>
+<g clip-path="url(#ml0)"><path d="M0 0 C -82.48016239225399 -16.496032478450797 -87.97883988507093 -104.47487236352171 0 -115.47222734915559 C 87.97883988507093 -104.47487236352171 82.48016239225399 -16.496032478450797 0 0 Z" fill="#3F7A3A"/>
+<path d="M0 0 L0 -110" stroke="#2E5B2A" stroke-width="3" opacity=".5"/>
+<path d="M-29.3 -35.7 L-95.1 -43.4 L-95.1 -31.3 Z" fill="#E9E4D8"/><path d="M29.3 -35.7 L95.1 -43.4 L95.1 -31.3 Z" fill="#E9E4D8"/><path d="M-34.2 -58.3 L-111 -66 L-111 -53.9 Z" fill="#E9E4D8"/><path d="M34.2 -58.3 L111 -66 L111 -53.9 Z" fill="#E9E4D8"/><path d="M-25.4 -80.8 L-82.5 -88.5 L-82.5 -76.4 Z" fill="#E9E4D8"/><path d="M25.4 -80.8 L82.5 -88.5 L82.5 -76.4 Z" fill="#E9E4D8"/></g></g><path d="M300 525 Q316.8 459.5 391.5 347.8" stroke="#4F7B3A" stroke-width="6" fill="none"/><g transform="translate(391.5 347.8) rotate(28)">
+<clipPath id="ml1"><path d="M0 0 C -79.7631334575126 -15.952626691502518 -85.08067568801344 -101.03330237951594 0 -111.66838684051764 C 85.08067568801344 -101.03330237951594 79.7631334575126 -15.952626691502518 0 0 Z"/></clipPath>
+<g clip-path="url(#ml1)"><path d="M0 0 C -79.7631334575126 -15.952626691502518 -85.08067568801344 -101.03330237951594 0 -111.66838684051764 C 85.08067568801344 -101.03330237951594 79.7631334575126 -15.952626691502518 0 0 Z" fill="#468A40"/>
+<path d="M0 0 L0 -106.4" stroke="#2E5B2A" stroke-width="3" opacity=".5"/>
+<path d="M-28.3 -34.6 L-91.9 -42 L-91.9 -30.3 Z" fill="#E9E4D8"/><path d="M28.3 -34.6 L91.9 -42 L91.9 -30.3 Z" fill="#E9E4D8"/><path d="M-33 -56.4 L-107.4 -63.8 L-107.4 -52.1 Z" fill="#E9E4D8"/><path d="M33 -56.4 L107.4 -63.8 L107.4 -52.1 Z" fill="#E9E4D8"/><path d="M-24.5 -78.2 L-79.8 -85.6 L-79.8 -73.9 Z" fill="#E9E4D8"/><path d="M24.5 -78.2 L79.8 -85.6 L79.8 -73.9 Z" fill="#E9E4D8"/></g></g><path d="M300 525 Q267 448.5 156.2 419.3" stroke="#4F7B3A" stroke-width="6" fill="none"/><g transform="translate(156.2 419.3) rotate(-55)">
+<clipPath id="ml2"><path d="M0 0 C -90.1794648397481 -18.03589296794962 -96.19142916239798 -114.2273221303476 0 -126.25125077564735 C 96.19142916239798 -114.2273221303476 90.1794648397481 -18.03589296794962 0 0 Z"/></clipPath>
+<g clip-path="url(#ml2)"><path d="M0 0 C -90.1794648397481 -18.03589296794962 -96.19142916239798 -114.2273221303476 0 -126.25125077564735 C 96.19142916239798 -114.2273221303476 90.1794648397481 -18.03589296794962 0 0 Z" fill="#3A7035"/>
+<path d="M0 0 L0 -120.2" stroke="#2E5B2A" stroke-width="3" opacity=".5"/>
+<path d="M-35.4 -47.3 L-115.1 -55.7 L-115.1 -42.5 Z" fill="#E9E4D8"/><path d="M35.4 -47.3 L115.1 -55.7 L115.1 -42.5 Z" fill="#E9E4D8"/><path d="M-32.5 -80.2 L-105.6 -88.6 L-105.6 -75.3 Z" fill="#E9E4D8"/><path d="M32.5 -80.2 L105.6 -88.6 L105.6 -75.3 Z" fill="#E9E4D8"/></g></g>
+<path d="M175 540 L425 540 L400 690 Q300 705 200 690 Z" fill="url(#pot)"/>
+<rect x="162" y="522" width="276" height="34" rx="8" fill="#EDEBE4"/>
+<rect x="162" y="522" width="276" height="10" rx="5" fill="#fff" opacity=".15"/>
+<ellipse cx="300" cy="526" rx="128" ry="9" fill="#4A3A2C"/>
+</svg>

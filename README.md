@@ -4,6 +4,8 @@
 
 Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assesses its health, and builds a care schedule. From there it tracks watering, fertilising and pruning, reminds you when something is due, and keeps a photo log so you can see how each plant grows over time.
 
+**[Try the live demo](https://plant-patrol-five.vercel.app/?demo)**: no account needed. It opens a sample garden with care schedules, health notes and growth photos.
+
 ## Screenshots
 
 <table>
@@ -90,6 +92,7 @@ PlantPatrol is an early-stage independent prototype with no analytics yet. These
 - **Growth tracking.** Add new photos over time; Gemini compares them with earlier ones and records whether growth was detected, with a before/after compare view.
 - **Garden filters.** Filter your garden by indoor or outdoor plants.
 - **Accounts and cloud sync.** Google or email sign-in with Firebase Auth; plants sync in real time across devices through Firestore.
+- **Try Demo mode.** A "Try the Demo" button on the sign-in screen (or a `?demo` link) opens a sample garden without an account. It runs entirely in the browser with canned AI results, so it never touches Firestore or the Gemini quota.
 - **Native feel.** Splash screen, status bar styling, haptics and Android back-button handling through Capacitor plugins.
 
 ## How I built it
@@ -280,7 +283,7 @@ If they are not set, the release build is produced unsigned.
 
 ## Testing
 
-The test suite covers the Gemini client (including retries, non-plant detection and the auth header), API token checks (`tests/api-auth.test.ts`), Firestore sync, Firebase auth flows, the calendar and scheduling utilities, and the main UI components.
+The test suite covers the Gemini client (including retries, non-plant detection and the auth header), API token checks (`tests/api-auth.test.ts`), Firestore sync, Firebase auth flows, the calendar and scheduling utilities, the demo mode (including a check that it makes no Firestore or API calls), and the main UI components.
 
 ```bash
 npm test

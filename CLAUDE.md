@@ -44,6 +44,12 @@ PlantPatrol is an AI-powered plant identification and care management app. Users
 
 `AuthProvider` (`src/contexts/AuthContext.tsx`) wraps the entire app. It exposes `currentUser`, `loading`, and four auth methods (`signInWithGoogle`, `loginWithEmail`, `registerWithEmail`, `logout`). The provider renders **nothing** while Firebase resolves auth state (`{!loading && children}`). If `auth` is `null` (Firebase unconfigured), `loading` is set to `false` immediately and the auth listener is skipped. Once resolved, `AppContent` shows either `<Onboarding />` (unauthenticated) or the main app.
 
+### Demo Mode (`src/services/demoMode.ts`)
+
+"Try the Demo" on the landing screen (or any URL with `?demo`) opens a sample garden without an account. `AuthContext` exposes `isDemo` (true only while no user is signed in) and `startDemo()`; `logout()` in the demo just leaves it and strips `?demo` from the URL. `App` remounts `AppContent` per session (`key` = `'demo'` or the uid), so demo state never carries into a real account.
+
+In the demo, `AppContent` swaps `cloudSync` for `createDemoStore()` (in-memory, same function signatures, seeded by `buildDemoGarden(now)` with dates relative to now so every calendar group is filled) and `geminiService` for `createDemoAi()` (canned results after a short delay). User id is `DEMO_USER_ID`. Nothing is written to Firestore, no `api/` call is made (so no sign-in or Gemini quota is needed), notifications are not scheduled and reminder settings in localStorage are left alone. Settings shows "Exit Demo" and hides account deletion. Sample images are original SVG illustrations in `public/demo/`, not photos. No Firebase console change is needed.
+
 ### State & Data Flow
 
 All plant state lives in `AppContent` (`src/App.tsx`). The app uses a single-page architecture with a `view` state machine rather than a router:
@@ -260,6 +266,8 @@ Vitest + jsdom + `@testing-library/react`. Tests are colocated with source files
 | `geminiService.test.ts` | Plant ID (success, empty response, 503 retry × 3, non-transient errors, base64 stripping, isPlant flag, growth analysis), Bearer token sent, no call when signed out |
 | `tests/api-auth.test.ts` | Each `api/` handler: valid token accepted; missing/non-Bearer/malformed/expired/wrong-audience/wrong-issuer/unknown-key/no-sub tokens → 401 with no Gemini call; missing project ID → 500. Swaps Google's JWKS for a local key pair via `vi.mock('jose')` |
 | `tests/firestore-rules/firestore.rules.test.ts` | Rules: owner CRUD incl. growth subcollection, other users and signed-out visitors denied, everything outside `users/{uid}/plants` denied. Excluded from `npm test`; run with `npm run test:rules` |
+| `demoMode.test.ts` | Sample garden fills every calendar group, images exist in `public/demo/`, in-memory store CRUD + subscriptions + per-session isolation, canned AI without network |
+| `App.demo.test.tsx` | Try Demo end to end through the real App: sample garden, plant detail with growth photos, care logged in memory, `?demo` link, exit back to sign-in, Settings in demo, no cloudSync/geminiService/fetch calls |
 | `cloudSync.test.ts` | uploadPlantImage no-op, syncPlantToCloud path + mergeFields + timeout + size with 50 photos, growth subcollection add/subscribe, legacy growthLog migration, delete with photos, subscribe + sort |
 | `firebase.test.ts` | Google sign-in, email login/register, error code mapping |
 | `calendarUtils.test.ts` | getDaysUntilWatering, getWateringGroup, groupPlantsByWateringSchedule sort, filterPlantsByLocation |

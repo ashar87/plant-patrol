@@ -7,9 +7,10 @@ import { useState, useEffect, useRef, ChangeEvent, MouseEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Leaf, Calendar, Camera, Info, Check, Trash2, HeartPulse, Droplets, Sprout, Scissors, Bell, BellOff, History, Sparkles, ArrowLeftRight, Image as ImageIcon, ArrowLeft, LogOut, ImageOff } from 'lucide-react';
 import { Plant, IdentificationResult, CareEvent, GrowthMilestone } from './types';
-import { identifyPlant, analyzeGrowth, reanalyzeWithCorrectName } from './services/geminiService';
+import * as geminiService from './services/geminiService';
 import { requestNotificationPermission, scheduleWateringNotification, cancelWateringNotification, scheduleSeasonalNotification, cancelSeasonalNotification } from './services/notificationService';
-import { uploadPlantImage, syncPlantToCloud, deletePlantFromCloud, subscribeToPlants, addGrowthMilestone, subscribeToGrowthLog } from './services/cloudSync';
+import * as cloudSync from './services/cloudSync';
+import { DEMO_USER_ID, createDemoAi, createDemoStore, PlantAi, PlantStore } from './services/demoMode';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { auth } from './services/firebase';
 import Onboarding from './components/Onboarding';
@@ -159,8 +160,20 @@ const PlantCard = ({ plant, onClick, onDelete }: { plant: Plant; onClick: () => 
   );
 };
 
+// Signed-in users read and write Firestore and call the Gemini proxy.
+// The demo swaps in an in-memory store and canned AI answers (services/demoMode.ts).
+const cloudStore: PlantStore = cloudSync;
+const geminiAi: PlantAi = geminiService;
+
 function AppContent() {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, isDemo } = useAuth();
+  // AppContent is remounted when the session changes (see App), so this is fixed per session.
+  const [{ store, ai }] = useState(() =>
+    isDemo ? { store: createDemoStore(), ai: createDemoAi() } : { store: cloudStore, ai: geminiAi }
+  );
+  const { uploadPlantImage, syncPlantToCloud, deletePlantFromCloud, subscribeToPlants, addGrowthMilestone, subscribeToGrowthLog } = store;
+  const { identifyPlant, analyzeGrowth, reanalyzeWithCorrectName } = ai;
+  const userId = isDemo ? DEMO_USER_ID : currentUser?.uid ?? null;
   const [plants, setPlants] = useState<Plant[]>([]);
   const [view, setView] = useState<'dashboard' | 'add' | 'analyzing' | 'result' | 'detail'>('dashboard');
   const [activeTab, setActiveTab] = useState<Tab>('garden');
@@ -194,8 +207,8 @@ function AppContent() {
 
   // Cloud Sync
   useEffect(() => {
-    if (!currentUser) return;
-    const unsubscribe = subscribeToPlants(currentUser.uid, (fetchedPlants) => {
+    if (!userId) return;
+    const unsubscribe = subscribeToPlants(userId, (fetchedPlants) => {
       setPlants(fetchedPlants);
       setIsInitialLoad(false);
       
@@ -207,15 +220,15 @@ function AppContent() {
       }
     });
     return () => unsubscribe();
-  }, [currentUser]);
+  }, [userId]);
 
   // Growth photos for the open plant
   const selectedPlantId = selectedPlant?.id;
   useEffect(() => {
     setGrowthLog([]);
-    if (!currentUser || !selectedPlantId) return;
-    return subscribeToGrowthLog(currentUser.uid, selectedPlantId, setGrowthLog);
-  }, [currentUser, selectedPlantId]);
+    if (!userId || !selectedPlantId) return;
+    return subscribeToGrowthLog(userId, selectedPlantId, setGrowthLog);
+  }, [userId, selectedPlantId]);
 
   // Load notif settings
   useEffect(() => {
@@ -230,15 +243,20 @@ function AppContent() {
     if (savedTime) setPreferredNotificationTime(savedTime);
   }, []);
 
+  // The demo leaves the device's real reminder settings alone.
   useEffect(() => {
+    if (isDemo) return;
     localStorage.setItem('plant-patrol-notifications', notificationsEnabled.toString());
   }, [notificationsEnabled]);
   
   useEffect(() => {
+    if (isDemo) return;
     localStorage.setItem('plant-patrol-notif-time', preferredNotificationTime);
   }, [preferredNotificationTime]);
 
   useEffect(() => {
+    // Sample plants never schedule real notifications.
+    if (isDemo) return;
     plants.forEach(plant => {
       if (notificationsEnabled) {
         // Create a copy of the plant with the nextWatered timestamp adjusted to the preferred time
@@ -277,6 +295,10 @@ function AppContent() {
   }, [plants, notificationsEnabled, preferredNotificationTime]);
 
   const handleNotificationToggle = async () => {
+    if (isDemo) {
+      setNotificationsEnabled(v => !v);
+      return;
+    }
     if (!notificationsEnabled) {
       const granted = await requestNotificationPermission();
       setNotificationsEnabled(granted);
@@ -341,7 +363,7 @@ function AppContent() {
   };
 
   const confirmAddPlant = async () => {
-    if (!analysisResult || !currentImage || !currentUser) return;
+    if (!analysisResult || !currentImage || !userId) return;
 
     setLoadingMessage('Uploading to Cloud Garden...');
     setView('analyzing');
@@ -395,9 +417,9 @@ function AppContent() {
 
     try {
       const compressed = await compressImage(currentImage, 800, 0.7);
-      const url = await uploadPlantImage(currentUser.uid, newPlant.id, compressed);
+      const url = await uploadPlantImage(userId, newPlant.id, compressed);
       newPlant.image = url;
-      await syncPlantToCloud(currentUser.uid, newPlant);
+      await syncPlantToCloud(userId, newPlant);
       triggerSuccessHaptic();
       
       setView('dashboard');
@@ -412,10 +434,10 @@ function AppContent() {
   };
 
   const togglePlantLocation = async (newLocation: 'indoor' | 'outdoor') => {
-    if (!selectedPlant || !currentUser) return;
+    if (!selectedPlant || !userId) return;
     const updated = { ...selectedPlant, location: newLocation };
     try {
-      await syncPlantToCloud(currentUser.uid, updated);
+      await syncPlantToCloud(userId, updated);
     } catch (e) {
       console.error(e);
       alert('Failed to update location.');
@@ -424,12 +446,12 @@ function AppContent() {
 
   const deletePlant = async (id: string, e: MouseEvent) => {
     e.stopPropagation();
-    if (!currentUser) return;
+    if (!userId) return;
     if (confirm('Remove this plant from your collection?')) {
       triggerWarningHaptic();
       cancelWateringNotification(id);
       try {
-        await deletePlantFromCloud(currentUser.uid, id);
+        await deletePlantFromCloud(userId, id);
         if (selectedPlant?.id === id) setView('dashboard');
       } catch (e) {
         console.error(e);
@@ -439,7 +461,7 @@ function AppContent() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!currentUser) return;
+    if (!currentUser || isDemo) return;
     
     const doubleConfirm = confirm(
       "⚠️ WARNING: This will permanently delete your account and erase all of your plant data, care schedules, and progress photos from Firebase, meeting your GDPR 'Right to Erasure'.\n\nAre you sure you want to proceed?"
@@ -483,7 +505,7 @@ function AppContent() {
   };
 
   const addCareEvent = async (plantId: string, type: CareEvent['type'], note?: string) => {
-    if (!currentUser) return;
+    if (!userId) return;
     const plant = plants.find(p => p.id === plantId);
     if (!plant) return;
 
@@ -536,7 +558,7 @@ function AppContent() {
     };
 
     try {
-      await syncPlantToCloud(currentUser.uid, updatedPlant);
+      await syncPlantToCloud(userId, updatedPlant);
       triggerSuccessHaptic();
     } catch (e) {
       console.error(e);
@@ -545,7 +567,7 @@ function AppContent() {
   };
 
   const toggleReminder = async (type: 'watering' | 'pruningFertilizing') => {
-    if (!selectedPlant || !currentUser) return;
+    if (!selectedPlant || !userId) return;
     
     const updatedReminders = {
       ...(selectedPlant.reminders || { watering: true, pruningFertilizing: true }),
@@ -554,10 +576,10 @@ function AppContent() {
 
     const updatedPlant = { ...selectedPlant, reminders: updatedReminders as any };
     try {
-      await syncPlantToCloud(currentUser.uid, updatedPlant);
+      await syncPlantToCloud(userId, updatedPlant);
       
       // If the user turned a reminder ON, but overall notifications are OFF, activate them
-      if (updatedReminders[type] && !notificationsEnabled) {
+      if (updatedReminders[type] && !notificationsEnabled && !isDemo) {
         const granted = await requestNotificationPermission();
         setNotificationsEnabled(granted);
         if (!granted) {
@@ -570,7 +592,7 @@ function AppContent() {
   };
 
   const handleProgressUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    if (!selectedPlant) return;
+    if (!selectedPlant || !userId) return;
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -602,7 +624,7 @@ function AppContent() {
         const milestoneId = Math.random().toString(36).substring(7);
         setLoadingMessage('Uploading to Cloud...');
         
-        const url = await uploadPlantImage(currentUser!.uid, selectedPlant.id, base64, true, milestoneId);
+        const url = await uploadPlantImage(userId, selectedPlant.id, base64, true, milestoneId);
 
         const milestone: GrowthMilestone = {
           id: milestoneId,
@@ -616,7 +638,7 @@ function AppContent() {
         };
 
         // Each growth photo is its own document, so there is no cap on how many a plant keeps
-        await addGrowthMilestone(currentUser!.uid, selectedPlant.id, milestone);
+        await addGrowthMilestone(userId, selectedPlant.id, milestone);
         setGrowthLog(prev => [milestone, ...prev.filter(m => m.id !== milestone.id)]);
 
         // Extract and update the plant's overall health status from the latest growth assessment
@@ -625,7 +647,7 @@ function AppContent() {
           healthStatus: analysis.health || selectedPlant.healthStatus
         };
 
-        await syncPlantToCloud(currentUser!.uid, updatedPlant);
+        await syncPlantToCloud(userId, updatedPlant);
         setSelectedPlant(updatedPlant); // Guarantee immediate local UI updates
         triggerSuccessHaptic();
         setView('detail');
@@ -679,7 +701,7 @@ function AppContent() {
     }
   }, [activeTab, view]);
 
-  if (!currentUser) {
+  if (!userId) {
     return <Onboarding />;
   }
 
@@ -743,6 +765,24 @@ function AppContent() {
         onBack={handleBack}
         showLogout={false}
       />
+
+      {isDemo && (
+        <div id="demo-banner" className="max-w-md mx-auto px-6 pt-4">
+          <div className="flex items-center justify-between gap-3 bg-moss/10 border border-moss/15 text-moss rounded-2xl px-4 py-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider">Demo garden</div>
+              <div className="text-[11px] text-stone/60">Sample plants and AI results. Nothing is saved.</div>
+            </div>
+            <button
+              id="exit-demo-btn"
+              onClick={logout}
+              className="shrink-0 bg-moss text-white px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider active:scale-95 transition-transform"
+            >
+              Sign up
+            </button>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {showReanalyzedToast && (
@@ -984,6 +1024,11 @@ function AppContent() {
               </div>
               
               <div className="space-y-6">
+                {isDemo && (
+                  <p className="text-[11px] text-stone/60 bg-clay/40 border border-moss/10 rounded-2xl px-4 py-3">
+                    Demo mode shows a sample identification. Sign up to identify your own plants with Gemini.
+                  </p>
+                )}
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <AnimatePresence mode="wait">
@@ -1545,10 +1590,16 @@ function AppContent() {
   );
 }
 
+/** A new AppContent per session, so demo state never carries over into a real account. */
+function SessionAppContent() {
+  const { currentUser, isDemo } = useAuth();
+  return <AppContent key={isDemo ? 'demo' : currentUser?.uid ?? 'signed-out'} />;
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <SessionAppContent />
     </AuthProvider>
   );
 }
