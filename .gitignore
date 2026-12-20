@@ -7,3 +7,11 @@ coverage/
 .env*
 !.env.example
 .npm-cache/
+
+# IDE
+.idea/
+*.iml
+
+# Android signing (never commit)
+*.keystore
+*.jks

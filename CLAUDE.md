@@ -19,7 +19,9 @@ npx vitest run src/utils/calendarUtils.test.ts
 
 ## Environment Setup
 
-Copy `.env.example` to `.env` and populate all `VITE_FIREBASE_*` vars plus `VITE_GEMINI_API_KEY`. Firebase will silently skip initialization if `VITE_FIREBASE_API_KEY` is missing, leaving `auth`, `db`, and `storage` as `null` — the app will show the Onboarding screen but all auth actions will throw.
+Copy `.env.example` to `.env` and populate all `VITE_FIREBASE_*` vars plus `GEMINI_API_KEY` (server-side, read by the `api/` functions). Firebase will silently skip initialization if `VITE_FIREBASE_API_KEY` is missing, leaving `auth`, `db`, and `storage` as `null` — the app will show the Onboarding screen but all auth actions will throw.
+
+**Android release signing:** `android/app/build.gradle` reads `RELEASE_STORE_FILE`, `RELEASE_KEY_ALIAS`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD` from Gradle properties (e.g. `~/.gradle/gradle.properties`) or env vars. Never commit them or the keystore; without them the release build is unsigned.
 
 ## Project Overview
 
@@ -61,7 +63,7 @@ Tab switching (`'garden' | 'calendar' | 'settings'`) only applies when `view ===
 | `isReanalyzing` | boolean | Gemini reanalysis in progress |
 | `reanalyzedName` | string | Triggers "Updated Analysis" label + toast |
 | `showReanalyzedToast` | boolean | Controls the success toast pill |
-| `notificationsEnabled` | boolean | Persisted in localStorage |
+| `notificationsEnabled` | boolean | Persisted in localStorage (`plant-patrol-notifications`, falls back to legacy `smart-gardener-*` keys) |
 | `compareMode` | boolean | Single vs before/after growth photo |
 
 **View transitions:**

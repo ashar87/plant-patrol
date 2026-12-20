@@ -1,6 +1,6 @@
 export const get = async <T>(key: string): Promise<T | undefined> => {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('smart-gardener-db', 1);
+    const request = indexedDB.open('plant-patrol-db', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('store');
     request.onsuccess = () => {
       const db = request.result;
@@ -16,7 +16,7 @@ export const get = async <T>(key: string): Promise<T | undefined> => {
 
 export const set = async (key: string, value: any): Promise<void> => {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('smart-gardener-db', 1);
+    const request = indexedDB.open('plant-patrol-db', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('store');
     request.onsuccess = () => {
       const db = request.result;

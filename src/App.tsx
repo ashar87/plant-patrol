@@ -208,23 +208,23 @@ function AppContent() {
 
   // Load notif settings
   useEffect(() => {
-    const savedNotifs = localStorage.getItem('smart-gardener-notifications');
+    const savedNotifs = (localStorage.getItem('plant-patrol-notifications') ?? localStorage.getItem('smart-gardener-notifications'));
     if (savedNotifs !== null) {
       setNotificationsEnabled(savedNotifs === 'true');
     } else {
       setNotificationsEnabled(true);
     }
     
-    const savedTime = localStorage.getItem('smart-gardener-notif-time');
+    const savedTime = (localStorage.getItem('plant-patrol-notif-time') ?? localStorage.getItem('smart-gardener-notif-time'));
     if (savedTime) setPreferredNotificationTime(savedTime);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('smart-gardener-notifications', notificationsEnabled.toString());
+    localStorage.setItem('plant-patrol-notifications', notificationsEnabled.toString());
   }, [notificationsEnabled]);
   
   useEffect(() => {
-    localStorage.setItem('smart-gardener-notif-time', preferredNotificationTime);
+    localStorage.setItem('plant-patrol-notif-time', preferredNotificationTime);
   }, [preferredNotificationTime]);
 
   useEffect(() => {
