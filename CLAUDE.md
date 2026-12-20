@@ -11,6 +11,7 @@ npm run dev        # Start dev server at http://localhost:3000
 npm run build      # Production build (outputs to dist/)
 npm run lint       # TypeScript type-check only (tsc --noEmit), no ESLint configured
 npm test           # Run all tests once (Vitest)
+npm run test:rules # Firestore rules tests; starts the Firestore emulator (Java 21+, firebase-tools 15)
 npm run test:watch # Run tests in watch mode
 
 # Run a single test file
@@ -19,7 +20,7 @@ npx vitest run src/utils/calendarUtils.test.ts
 
 ## Environment Setup
 
-Copy `.env.example` to `.env` and populate all `VITE_FIREBASE_*` vars plus `GEMINI_API_KEY` (server-side, read by the `api/` functions). Firebase will silently skip initialization if `VITE_FIREBASE_API_KEY` is missing, leaving `auth`, `db`, and `storage` as `null` — the app will show the Onboarding screen but all auth actions will throw.
+Copy `.env.example` to `.env` and populate all `VITE_FIREBASE_*` vars plus `GEMINI_API_KEY` (server-side, read by the `api/` functions). The `api/` functions verify Firebase ID tokens against `FIREBASE_PROJECT_ID`, falling back to `VITE_FIREBASE_PROJECT_ID`; with neither set they fail closed with 500. Firebase will silently skip initialization if `VITE_FIREBASE_API_KEY` is missing, leaving `auth`, `db`, and `storage` as `null` — the app will show the Onboarding screen but all auth actions will throw.
 
 **Android release signing:** `android/app/build.gradle` reads `RELEASE_STORE_FILE`, `RELEASE_KEY_ALIAS`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD` from Gradle properties (e.g. `~/.gradle/gradle.properties`) or env vars. Never commit them or the keystore; without them the release build is unsigned.
 
@@ -78,6 +79,8 @@ dashboard ──(FAB click)──► add ──(upload)──► analyzing ─�
                                     (retry → add | back → dashboard)
 ```
 
+**Firestore rules (`firestore.rules`, wired up in `firebase.json`):** a signed-in user may read/write/delete only `users/{their uid}/plants/{plantId}`, and creates/updates must keep `data.id == plantId`. The `growth/{entryId}` subcollection under each plant is owner-only too (ready for growth photos moving out of the plant doc). Everything else (including the `users/{uid}` parent doc) is denied. Deploy with `npx firebase deploy --only firestore:rules`.
+
 Plants are stored in Firestore at `users/{uid}/plants/{plantId}` and kept in sync via `subscribeToPlants` (a Firestore `onSnapshot` listener set up in a `useEffect`). All mutations go through `syncPlantToCloud`, which has a 10-second timeout to surface Firestore misconfiguration.
 
 **Image storage:** `uploadPlantImage` in `cloudSync.ts` is intentionally a no-op — it returns the compressed base64 string directly. Images are stored as base64 inside Firestore documents. Firebase Storage was bypassed due to free-tier regional constraints.
@@ -86,9 +89,10 @@ Plants are stored in Firestore at `users/{uid}/plants/{plantId}` and kept in syn
 
 The Gemini API key lives **server-side only**. The client calls a backend proxy; the proxy calls Gemini. This keeps the key out of the browser bundle.
 
-**Client (`src/services/geminiService.ts`)** — thin HTTP wrapper. Calls `/api/identify`, `/api/reanalyze`, `/api/growth` via `fetch`. `VITE_API_BASE_URL` prefixes the base (empty in dev — Vite proxy handles routing; set to the Vercel deployment URL in production).
+**Client (`src/services/geminiService.ts`)** — thin HTTP wrapper. Calls `/api/identify`, `/api/reanalyze`, `/api/growth` via `fetch`, sending `Authorization: Bearer <Firebase ID token>` from `auth.currentUser.getIdToken()`. Throws "Please sign in…" without calling the API if no user is signed in. `VITE_API_BASE_URL` prefixes the base (empty in dev — Vite proxy handles routing; set to the Vercel deployment URL in production).
 
 **Server (`api/`)** — Vercel Serverless Functions. Each function calls the Gemini REST API directly via `fetch` (no SDK). **Each function must be fully self-contained** — Vercel's bundler does not resolve local relative imports at runtime; `import type` (erased at compile time) is the only safe cross-file reference.
+**Auth:** `identify`, `reanalyze` and `growth` each start with an inlined `requireUser()` block (duplicated on purpose, see above) that verifies the Bearer token with `jose` against Google's securetoken JWKS: RS256, issuer `https://securetoken.google.com/<projectId>`, audience `<projectId>`, non-empty `sub`. Missing/invalid token → 401 before Gemini is called. Order is 405 (method) → auth → 400 (body). If you change the block, change it in all three files. `api/health.ts` stays public (returns only ok/hasGeminiKey/timestamp/nodeVersion). Never put tests in `api/` — Vercel deploys every file there as a function; API tests live in `tests/`.
 - `api/identify.ts` — POSTs image to Gemini, returns `IdentificationResult`. Retries up to 3× on 503/429 with 1500ms × attempt backoff.
 - `api/reanalyze.ts` — Re-runs analysis with a user-confirmed plant name; forces `commonName`/`species` onto the result.
 - `api/growth.ts` — Compares up to 3 past images against the current photo to detect growth.
@@ -239,7 +243,9 @@ Vitest + jsdom + `@testing-library/react`. Tests are colocated with source files
 
 | Test file | Coverage |
 |---|---|
-| `geminiService.test.ts` | Plant ID (success, empty response, 503 retry × 3, non-transient errors, base64 stripping, isPlant flag, growth analysis) |
+| `geminiService.test.ts` | Plant ID (success, empty response, 503 retry × 3, non-transient errors, base64 stripping, isPlant flag, growth analysis), Bearer token sent, no call when signed out |
+| `tests/api-auth.test.ts` | Each `api/` handler: valid token accepted; missing/non-Bearer/malformed/expired/wrong-audience/wrong-issuer/unknown-key/no-sub tokens → 401 with no Gemini call; missing project ID → 500. Swaps Google's JWKS for a local key pair via `vi.mock('jose')` |
+| `tests/firestore-rules/firestore.rules.test.ts` | Rules: owner CRUD, id must match doc id, other users and signed-out visitors denied, everything outside `users/{uid}/plants` denied. Excluded from `npm test`; run with `npm run test:rules` |
 | `cloudSync.test.ts` | uploadPlantImage no-op, syncPlantToCloud path + timeout, delete, subscribe + sort |
 | `firebase.test.ts` | Google sign-in, email login/register, error code mapping |
 | `calendarUtils.test.ts` | getDaysUntilWatering, getWateringGroup, groupPlantsByWateringSchedule sort, filterPlantsByLocation |

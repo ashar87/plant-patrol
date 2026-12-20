@@ -8,6 +8,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { identifyPlant, analyzeGrowth, reanalyzeWithCorrectName } from './geminiService';
 
+// The service reads the signed-in user's ID token from ./firebase. The mock
+// auth object lives on globalThis so tests can sign the user in and out.
+vi.mock('./firebase', () => {
+  const mockAuth = {
+    currentUser: { getIdToken: () => Promise.resolve('test-id-token') } as unknown,
+  };
+  (globalThis as any).__mockAuth = mockAuth;
+  return { auth: mockAuth };
+});
+const mockAuth = (globalThis as any).__mockAuth as { currentUser: unknown };
+const signedInUser = mockAuth.currentUser;
+beforeEach(() => { mockAuth.currentUser = signedInUser; });
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const mockFetch = vi.fn();
@@ -56,6 +69,35 @@ const MOCK_GROWTH = {
     issues: [],
   },
 };
+
+// ─── Auth header ──────────────────────────────────────────────────────────────
+
+describe('API auth', () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    mockAuth.currentUser = signedInUser;
+  });
+
+  it.each([
+    ['identifyPlant', () => identifyPlant(MOCK_BASE64)],
+    ['reanalyzeWithCorrectName', () => reanalyzeWithCorrectName(MOCK_BASE64, 'Rose', 'Rosa')],
+    ['analyzeGrowth', () => analyzeGrowth(MOCK_BASE64, [])],
+  ])('%s sends the Firebase ID token as a Bearer token', async (_name, call) => {
+    mockFetch.mockReturnValueOnce(okResponse(MOCK_IDENTIFICATION));
+    await call();
+    expect(mockFetch.mock.calls[0][1].headers.Authorization).toBe('Bearer test-id-token');
+  });
+
+  it.each([
+    ['identifyPlant', () => identifyPlant(MOCK_BASE64)],
+    ['reanalyzeWithCorrectName', () => reanalyzeWithCorrectName(MOCK_BASE64, 'Rose', 'Rosa')],
+    ['analyzeGrowth', () => analyzeGrowth(MOCK_BASE64, [])],
+  ])('%s refuses to call the API when signed out', async (_name, call) => {
+    mockAuth.currentUser = null;
+    await expect(call()).rejects.toThrow(/sign in/i);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
 
 // ─── identifyPlant ────────────────────────────────────────────────────────────
 

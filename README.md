@@ -43,6 +43,8 @@ Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assess
 ```
 
 - **The Gemini API key never reaches the browser.** The client calls small serverless functions that hold the key and call Gemini, with retry and backoff on 429/503 responses.
+- **Only signed-in users can spend the Gemini quota.** Each function verifies the caller's Firebase ID token (sent as `Authorization: Bearer <token>`) against Google's public keys before calling Gemini, and returns 401 otherwise.
+- **Each user can only touch their own data.** `firestore.rules` allows reads and writes under `users/{uid}/plants` only when `uid` matches the signed-in user, and denies everything else.
 - **Firestore is the source of truth.** Plants live at `users/{uid}/plants/{plantId}` and are kept in sync with a real-time listener. Photos are compressed and stored as base64 in the plant document, which keeps the project on Firebase's free tier without Cloud Storage.
 - **Pure logic is kept out of components.** Scheduling and grouping (`src/utils/`) are framework-free and unit-tested on their own.
 
@@ -97,11 +99,14 @@ npm run dev        # http://localhost:3000
 | `npm run build` | Production build into `dist/` |
 | `npm run lint` | Type-check with `tsc --noEmit` |
 | `npm test` | Run the Vitest suite once |
+| `npm run test:rules` | Run the Firestore security rules tests against the emulator (needs Java 21+) |
 | `npm run test:watch` | Run tests in watch mode |
 
 ## Deployment
 
-**Web and API (Vercel).** Import the repo into Vercel, then set `GEMINI_API_KEY` and the `VITE_FIREBASE_*` variables in the project settings. `vercel.json` builds the Vite app and deploys everything in `api/` as functions.
+**Web and API (Vercel).** Import the repo into Vercel, then set `GEMINI_API_KEY` and the `VITE_FIREBASE_*` variables in the project settings. The functions read `FIREBASE_PROJECT_ID` (falling back to `VITE_FIREBASE_PROJECT_ID`) to check ID tokens. `vercel.json` builds the Vite app and deploys everything in `api/` as functions.
+
+**Firestore rules.** Deploy the rules in `firestore.rules` with `npx firebase deploy --only firestore:rules --project <your-project-id>`.
 
 **Android.** Build the web app, sync it into the native project, and build a release bundle:
 
@@ -126,10 +131,16 @@ If they are not set, the release build is produced unsigned.
 
 ## Testing
 
-The test suite covers the Gemini client (including retries and non-plant detection), Firestore sync, Firebase auth flows, the calendar and scheduling utilities, and the main UI components.
+The test suite covers the Gemini client (including retries, non-plant detection and the auth header), API token checks (`tests/api-auth.test.ts`), Firestore sync, Firebase auth flows, the calendar and scheduling utilities, and the main UI components.
 
 ```bash
 npm test
 ```
 
 The Firebase auth tests expect the `VITE_FIREBASE_*` variables to be set.
+
+The Firestore rules tests run separately because they need the Firestore emulator, which the script starts and stops for you:
+
+```bash
+npm run test:rules
+```
