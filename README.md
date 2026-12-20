@@ -8,10 +8,10 @@ Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assess
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/identify.png" width="200" alt="AI identification result for a fiddle-leaf fig, with a 96% match and a health assessment"></td>
+    <td align="center"><img src="docs/screenshots/identify.png" width="200" alt="AI identification result for a golden pothos, with a match score and a health assessment"></td>
     <td align="center"><img src="docs/screenshots/garden.png" width="200" alt="Garden grid of plant cards with health badges and next watering dates"></td>
     <td align="center"><img src="docs/screenshots/calendar.png" width="200" alt="Watering schedule grouped into overdue, today, tomorrow and upcoming"></td>
-    <td align="center"><img src="docs/screenshots/growth.png" width="200" alt="Then vs Now growth comparison with an AI growth report"></td>
+    <td align="center"><img src="docs/screenshots/growth.png" width="200" alt="Then vs Now growth comparison of a peace lily with an AI growth report"></td>
   </tr>
   <tr>
     <td align="center"><b>AI identification</b></td>
@@ -21,7 +21,7 @@ Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assess
   </tr>
 </table>
 
-<sub>Captured from the app running locally with demo data and illustrated plant images.</sub>
+<sub>Real plant photos and AI results from my own garden. Watering dates and the match score are sample values.</sub>
 
 ## Features
 
