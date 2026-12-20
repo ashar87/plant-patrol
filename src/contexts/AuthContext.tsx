@@ -9,6 +9,9 @@ interface AuthContextType {
   loginWithEmail: (e: string, p: string) => Promise<void>;
   registerWithEmail: (e: string, p: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** True while exploring the sample garden without an account (see services/demoMode.ts). */
+  isDemo: boolean;
+  startDemo: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -18,13 +21,32 @@ const AuthContext = createContext<AuthContextType>({
   loginWithEmail: async () => {},
   registerWithEmail: async () => {},
   logout: async () => {},
+  isDemo: false,
+  startDemo: () => {},
 });
+
+/** `?demo` in the URL opens the sample garden directly, so the demo can be linked to. */
+const DEMO_PARAM = 'demo';
+
+const urlRequestsDemo = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).has(DEMO_PARAM);
+};
+
+const clearDemoParam = () => {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(DEMO_PARAM)) return;
+  url.searchParams.delete(DEMO_PARAM);
+  window.history.replaceState(null, '', url.toString());
+};
 
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [demoRequested, setDemoRequested] = useState(urlRequestsDemo);
 
   useEffect(() => {
     if (!auth) {
@@ -53,9 +75,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fbRegisterWithEmail(email, pass);
   };
 
+  const startDemo = () => setDemoRequested(true);
+
+  // Signing out of the demo just leaves it: there is no account and nothing to clean up.
   const logout = async () => {
+    if (demoRequested && !currentUser) {
+      clearDemoParam();
+      setDemoRequested(false);
+      return;
+    }
     if (auth) await signOut(auth);
   };
+
+  // A signed-in user always sees their own garden, even on a ?demo link.
+  const isDemo = demoRequested && !currentUser;
 
   const value = {
     currentUser,
@@ -63,7 +96,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loginWithGoogle,
     loginWithEmail,
     registerWithEmail,
-    logout
+    logout,
+    isDemo,
+    startDemo,
   };
 
   return (
