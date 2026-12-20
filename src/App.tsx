@@ -9,7 +9,7 @@ import { Plus, Leaf, Calendar, Camera, Info, Check, Trash2, HeartPulse, Droplets
 import { Plant, IdentificationResult, CareEvent, GrowthMilestone } from './types';
 import { identifyPlant, analyzeGrowth, reanalyzeWithCorrectName } from './services/geminiService';
 import { requestNotificationPermission, scheduleWateringNotification, cancelWateringNotification, scheduleSeasonalNotification, cancelSeasonalNotification } from './services/notificationService';
-import { uploadPlantImage, syncPlantToCloud, deletePlantFromCloud, subscribeToPlants } from './services/cloudSync';
+import { uploadPlantImage, syncPlantToCloud, deletePlantFromCloud, subscribeToPlants, addGrowthMilestone, subscribeToGrowthLog } from './services/cloudSync';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { auth } from './services/firebase';
 import Onboarding from './components/Onboarding';
@@ -168,6 +168,8 @@ function AppContent() {
   const [analysisResult, setAnalysisResult] = useState<IdentificationResult | null>(null);
   const [selectedPlant, setSelectedPlant] = useState<Plant | null>(null);
   const selectedPlantRef = useRef<Plant | null>(null);
+  // Growth photos for the open plant, live from users/{uid}/plants/{id}/growth
+  const [growthLog, setGrowthLog] = useState<GrowthMilestone[]>([]);
   useEffect(() => {
     selectedPlantRef.current = selectedPlant;
   }, [selectedPlant]);
@@ -205,6 +207,14 @@ function AppContent() {
     });
     return () => unsubscribe();
   }, [currentUser]);
+
+  // Growth photos for the open plant
+  const selectedPlantId = selectedPlant?.id;
+  useEffect(() => {
+    setGrowthLog([]);
+    if (!currentUser || !selectedPlantId) return;
+    return subscribeToGrowthLog(currentUser.uid, selectedPlantId, setGrowthLog);
+  }, [currentUser, selectedPlantId]);
 
   // Load notif settings
   useEffect(() => {
@@ -293,10 +303,7 @@ function AppContent() {
         const base64 = await compressImage(originalBase64, 1024, 0.7);
 
         // Check for duplicates
-        const isDuplicate = plants.some(p =>
-          p.image === base64 ||
-          p.growthLog?.some(m => m.image === base64)
-        );
+        const isDuplicate = plants.some(p => p.image === base64);
 
         if (isDuplicate) {
           alert("It seems this exact same image has been uploaded already. Try a fresh photo of your plant!");
@@ -578,7 +585,7 @@ function AppContent() {
         
         // Check for duplicates in the current plant
         const isDuplicate = selectedPlant.image === base64 || 
-                           selectedPlant.growthLog?.some(m => m.image === base64);
+                           growthLog.some(m => m.image === base64);
         
         if (isDuplicate) {
           alert("It seems this exact same image has been uploaded already for this plant. Please upload a new progress photo!");
@@ -606,15 +613,16 @@ function AppContent() {
           }
         };
 
-        const newGrowthLog = [milestone, ...(selectedPlant.growthLog || [])].slice(0, 10);
-        
+        // Each growth photo is its own document, so there is no cap on how many a plant keeps
+        await addGrowthMilestone(currentUser!.uid, selectedPlant.id, milestone);
+        setGrowthLog(prev => [milestone, ...prev.filter(m => m.id !== milestone.id)]);
+
         // Extract and update the plant's overall health status from the latest growth assessment
-        const updatedPlant = { 
-          ...selectedPlant, 
-          growthLog: newGrowthLog,
+        const updatedPlant = {
+          ...selectedPlant,
           healthStatus: analysis.health || selectedPlant.healthStatus
         };
-        
+
         await syncPlantToCloud(currentUser!.uid, updatedPlant);
         setSelectedPlant(updatedPlant); // Guarantee immediate local UI updates
         triggerSuccessHaptic();
@@ -1199,8 +1207,8 @@ function AppContent() {
 
               <div className="space-y-8">
                 {(() => {
-                  const lastCheckedDate = selectedPlant.growthLog && selectedPlant.growthLog.length > 0
-                    ? selectedPlant.growthLog[0].timestamp
+                  const lastCheckedDate = growthLog.length > 0
+                    ? growthLog[0].timestamp
                     : selectedPlant.addedAt;
                   
                   const isHealthy = selectedPlant.healthStatus.status === 'healthy';
@@ -1242,7 +1250,7 @@ function AppContent() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between px-2">
                     <h3 className="font-serif font-bold text-moss text-xl">Growth Journey</h3>
-                    {selectedPlant.growthLog && selectedPlant.growthLog.length > 0 && (
+                    {growthLog.length > 0 && (
                       <button 
                         onClick={() => setCompareMode(!compareMode)}
                         className={`text-[10px] font-bold px-3 py-1 rounded-full border transition-all flex items-center gap-2 ${compareMode ? 'bg-terracotta text-white border-terracotta' : 'border-moss/10 text-moss'}`}
@@ -1253,7 +1261,7 @@ function AppContent() {
                     )}
                   </div>
                   
-                  {compareMode && selectedPlant.growthLog && selectedPlant.growthLog.length > 0 ? (
+                  {compareMode && growthLog.length > 0 ? (
                     <div className="bg-white p-4 rounded-[32px] border border-moss/5 shadow-sm space-y-4">
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
@@ -1265,7 +1273,7 @@ function AppContent() {
                         <div className="space-y-2">
                           <span className="text-[10px] font-bold uppercase text-moss/40 tracking-widest px-1">Today</span>
                           <div className="aspect-[4/5] rounded-2xl overflow-hidden border border-moss/5">
-                            <img src={selectedPlant.growthLog[0].image} className="w-full h-full object-cover" />
+                            <img src={growthLog[0].image} className="w-full h-full object-cover" />
                           </div>
                         </div>
                       </div>
@@ -1274,7 +1282,7 @@ function AppContent() {
                           <Sparkles size={16} />
                           <span className="text-[10px] font-bold uppercase tracking-wider">AI Growth Report</span>
                         </div>
-                        <p className="text-xs text-stone/80 leading-relaxed italic">"{selectedPlant.growthLog[0].analysis.description}"</p>
+                        <p className="text-xs text-stone/80 leading-relaxed italic">"{growthLog[0].analysis.description}"</p>
                       </div>
                     </div>
                   ) : (
@@ -1286,7 +1294,7 @@ function AppContent() {
                           <input type="file" accept="image/*" capture="environment" onChange={handleProgressUpload} className="hidden" />
                         </label>
                         
-                        {selectedPlant.growthLog?.map((milestone) => (
+                        {growthLog.map((milestone) => (
                           <div key={milestone.id} className="shrink-0 w-24 h-32 rounded-2xl overflow-hidden relative group shadow-sm border border-moss/5">
                             <img src={milestone.image} alt="Growth milestone" className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center p-2 text-center pointer-events-none">
