@@ -25,6 +25,64 @@ Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assess
 
 <sub>Real plant photos and AI results from my own garden. Watering dates and the match score are sample values.</sub>
 
+## Product thinking
+
+### The problem and hypothesis
+
+Every plant needs different watering, light and seasonal feeding, and decline is slow enough to go unnoticed, so care guides and memory stop working beyond a handful of plants.
+
+**Hypothesis:** if one photo produces the identification, a tailored care plan and timely reminders, people will care for plants more consistently than when they research and schedule care themselves. It holds if users who add a plant complete most of their scheduled care in the following weeks.
+
+### Key product decisions
+
+| Decision | Rationale |
+|---|---|
+| Photo first, no forms | Value arrives before the user types anything. |
+| Care plans generated per plant | Fertilising and pruning carry intervals and active months, so reminders follow the plant's season, not a fixed rule. |
+| The user can overrule the AI | A corrected name regenerates the care plan for that species rather than patching it. Indoor/outdoor placement can also be changed. |
+| Schedules follow what actually happened | Logging care moves the next due date, and reminders arrive at one time the user chooses. |
+| Growth photos over time | A reason to return between waterings; each photo is compared with earlier ones and refreshes the health status. |
+| One codebase for web, Android and iOS | Native notifications and haptics through Capacitor, without separate apps. |
+
+### Designing for AI uncertainty
+
+**In the app today**
+
+- Every result shows the model's confidence as a match percentage.
+- "Not this plant?" takes the correct name, tells Gemini not to re-identify, and regenerates health and care. The user can revert to the AI's name.
+- Responses follow a JSON schema. A non-plant photo returns `isPlant: false` and a "try another photo" card instead of a result.
+- Busy or rate-limited calls retry with backoff; other failures show in place with a retry option.
+
+**Proposed evaluation (not yet built)**
+
+- **Accuracy:** top-1 species match on a labelled photo set.
+- **Calibration:** are 90% matches right 90% of the time? This sets a threshold for asking the user to confirm.
+- **Recommendation quality:** compare care plans, especially watering, with horticultural references.
+- **Failure modes:** blurry photos, look-alike species, dormant plants, and Southern Hemisphere users (seasonal months assume the Northern Hemisphere).
+
+### Measuring success
+
+PlantPatrol is an early-stage independent prototype with no analytics yet. These are proposed metrics for future validation.
+
+**Proposed North Star:** weekly active users completing at least one scheduled plant care activity.
+
+| Metric | What it validates |
+|---|---|
+| First plant successfully added | Photo-first onboarding works |
+| Time to first care plan | Time to value |
+| Correction rate, by confidence band | Confidence scores reflect real accuracy |
+| On-time care completion rate | Reminders lead to action |
+| 30-day retention | The routine outlasts novelty |
+| Growth tracking adoption | Photo logs drive engagement |
+
+### What I would validate next
+
+- Whether people trust and follow AI care advice.
+- Per-plant reminders against a daily digest, to limit notification fatigue.
+- Whether growth tracking improves retention.
+- Willingness to pay for pest and disease diagnostics.
+- Asking for a second photo when confidence is low.
+
 ## Features
 
 - **Photo identification.** Snap or upload a photo; Gemini returns the species, common name, confidence score, indoor/outdoor placement and a health assessment. Non-plant photos are detected and rejected with a friendly message.
@@ -36,6 +94,15 @@ Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assess
 - **Accounts and cloud sync.** Google or email sign-in with Firebase Auth; plants sync in real time across devices through Firestore.
 - **Try Demo mode.** A "Try the Demo" button on the sign-in screen (or a `?demo` link) opens a sample garden without an account. It runs entirely in the browser with canned AI results, so it never touches Firestore or the Gemini quota.
 - **Native feel.** Splash screen, status bar styling, haptics and Android back-button handling through Capacitor plugins.
+
+## How I built it
+
+I built PlantPatrol as an independent product experiment, to explore how AI-assisted development can shorten the path from product concept to working prototype. As a product manager and former software engineer, I defined the architecture, product requirements, acceptance criteria and testing approach, and used Claude Code to accelerate development, drawing on my experience building reusable AI development skills and workflows.
+
+- **Iterative AI-assisted development.** [`CLAUDE.md`](CLAUDE.md) records architecture and conventions and is updated with each change.
+- **Multimodal AI.** Gemini turns a photo and prompt into structured JSON that becomes the care schedule.
+- **Human in the loop.** The AI proposes; the user confirms or corrects before anything is saved.
+- **Testing.** Vitest covers the AI client, API auth, Firestore sync and rules, scheduling logic and key screens. A pre-push hook scans every push for secrets and personal data.
 
 ## Tech stack
 
