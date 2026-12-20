@@ -34,7 +34,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       globals: true,
-      exclude: [...configDefaults.exclude],
+      // Rules tests need the Firestore emulator: run them with `npm run test:rules`.
+      exclude: [...configDefaults.exclude, 'tests/firestore-rules/**'],
     },
   };
 });
