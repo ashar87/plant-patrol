@@ -1,0 +1,13 @@
+# Private words and values that must never reach the public repo.
+# Copy this file to config/private-terms.txt (gitignored) and fill it in.
+# One per line. /regex/ for a pattern (case-insensitive unless you add flags). # starts a comment.
+# Secrets in .env are checked automatically.
+
+# Personal email addresses
+# you@example.com
+
+# Names of family, partners and colleagues
+
+# Phone numbers and home address
+
+# Business names and figures you don't want public

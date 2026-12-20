@@ -13,6 +13,8 @@ npm run lint       # TypeScript type-check only (tsc --noEmit), no ESLint config
 npm test           # Run all tests once (Vitest)
 npm run test:rules # Firestore rules tests; starts the Firestore emulator (Java 21+, firebase-tools 15)
 npm run test:watch # Run tests in watch mode
+npm run check:private      # Scan HEAD's history + working tree for private details
+npm run check:private:all  # Same, across every local branch and tag
 
 # Run a single test file
 npx vitest run src/utils/calendarUtils.test.ts
@@ -23,6 +25,10 @@ npx vitest run src/utils/calendarUtils.test.ts
 Copy `.env.example` to `.env` and populate all `VITE_FIREBASE_*` vars plus `GEMINI_API_KEY` (server-side, read by the `api/` functions). The `api/` functions verify Firebase ID tokens against `FIREBASE_PROJECT_ID`, falling back to `VITE_FIREBASE_PROJECT_ID`; with neither set they fail closed with 500. Firebase will silently skip initialization if `VITE_FIREBASE_API_KEY` is missing, leaving `auth`, `db`, and `storage` as `null` — the app will show the Onboarding screen but all auth actions will throw.
 
 **Android release signing:** `android/app/build.gradle` reads `RELEASE_STORE_FILE`, `RELEASE_KEY_ALIAS`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD` from Gradle properties (e.g. `~/.gradle/gradle.properties`) or env vars. Never commit them or the keystore; without them the release build is unsigned.
+
+## Public-repo privacy guard
+
+The GitHub repo is **public**. `scripts/check-private.js` scans commit messages, author/committer emails, every added line and file paths for API keys, signing passwords, phone numbers, IPs, non-noreply emails, forbidden files (`.env`, keystores, logs, DBs) and the personal terms listed in the gitignored `config/private-terms.txt` (template: `config/private-terms.example.txt`). The report names the rule, never the value. `.githooks/pre-push` runs it on what is being pushed; `npm install` turns it on via the `prepare` script (`git config core.hooksPath .githooks`). Never bypass it with `--no-verify`. Commits must use the GitHub noreply email, never a personal address.
 
 ## Project Overview
 

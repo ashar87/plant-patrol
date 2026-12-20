@@ -15,3 +15,6 @@ coverage/
 # Android signing (never commit)
 *.keystore
 *.jks
+
+# Private-terms list for scripts/check-private.js (never commit)
+config/private-terms.txt
