@@ -4,6 +4,25 @@
 
 Take a photo of a plant and PlantPatrol identifies it with Google Gemini, assesses its health, and builds a care schedule. From there it tracks watering, fertilising and pruning, reminds you when something is due, and keeps a photo log so you can see how each plant grows over time.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/identify.png" width="200" alt="AI identification result for a fiddle-leaf fig, with a 96% match and a health assessment"></td>
+    <td align="center"><img src="docs/screenshots/garden.png" width="200" alt="Garden grid of plant cards with health badges and next watering dates"></td>
+    <td align="center"><img src="docs/screenshots/calendar.png" width="200" alt="Watering schedule grouped into overdue, today, tomorrow and upcoming"></td>
+    <td align="center"><img src="docs/screenshots/growth.png" width="200" alt="Then vs Now growth comparison with an AI growth report"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>AI identification</b></td>
+    <td align="center"><b>Garden</b></td>
+    <td align="center"><b>Watering calendar</b></td>
+    <td align="center"><b>Growth: Then vs Now</b></td>
+  </tr>
+</table>
+
+<sub>Captured from the app running locally with demo data and illustrated plant images.</sub>
+
 ## Features
 
 - **Photo identification.** Snap or upload a photo; Gemini returns the species, common name, confidence score, indoor/outdoor placement and a health assessment. Non-plant photos are detected and rejected with a friendly message.
