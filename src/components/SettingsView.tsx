@@ -11,7 +11,7 @@ interface SettingsViewProps {
 }
 
 export default function SettingsView({ notificationsEnabled, onToggleNotifications, preferredTime, onTimeChange, onDeleteAccount }: SettingsViewProps) {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, isDemo } = useAuth();
 
   return (
     <motion.div
@@ -31,9 +31,9 @@ export default function SettingsView({ notificationsEnabled, onToggleNotificatio
           </div>
           <div className="min-w-0">
             <div className="font-serif font-bold text-stone truncate">
-              {currentUser?.displayName || 'Gardener'}
+              {isDemo ? 'Demo Gardener' : (currentUser?.displayName || 'Gardener')}
             </div>
-            <div className="text-xs text-stone/50 truncate">{currentUser?.email}</div>
+            <div className="text-xs text-stone/50 truncate">{isDemo ? 'Sample garden, not signed in' : currentUser?.email}</div>
           </div>
         </div>
 
@@ -103,8 +103,10 @@ export default function SettingsView({ notificationsEnabled, onToggleNotificatio
             <Shield size={18} />
           </div>
           <div>
-            <div className="text-sm font-bold text-stone">Cloud Sync</div>
-            <div className="text-[11px] text-stone/50">Your plants are securely stored on Firebase</div>
+            <div className="text-sm font-bold text-stone">{isDemo ? 'Demo Mode' : 'Cloud Sync'}</div>
+            <div className="text-[11px] text-stone/50">
+              {isDemo ? 'Changes stay in this tab and are never uploaded' : 'Your plants are securely stored on Firebase'}
+            </div>
           </div>
         </div>
       </div>
@@ -116,18 +118,18 @@ export default function SettingsView({ notificationsEnabled, onToggleNotificatio
         className="w-full flex items-center justify-center gap-3 bg-white border border-red-100 text-red-500 font-bold py-4 rounded-2xl shadow-sm hover:bg-red-50 transition-colors mb-3"
       >
         <LogOut size={18} />
-        Sign Out
+        {isDemo ? 'Exit Demo' : 'Sign Out'}
       </button>
 
-      {/* Delete Account (GDPR Compliance) */}
-      <button
+      {/* Delete Account (GDPR Compliance). The demo has no account to delete. */}
+      {!isDemo && <button
         id="delete-account-btn"
         onClick={onDeleteAccount}
         className="w-full flex items-center justify-center gap-3 bg-red-50/50 border border-red-200 text-red-600 font-bold py-4 rounded-2xl shadow-sm hover:bg-red-100/50 transition-colors"
       >
         <Shield size={18} className="text-red-500" />
         Delete My Account (GDPR)
-      </button>
+      </button>}
     </motion.div>
   );
 }

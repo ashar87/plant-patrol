@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Sprout, Mail, Chrome, ArrowLeft } from 'lucide-react';
+import { Sprout, Mail, Chrome, ArrowLeft, Eye } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { auth } from '../services/firebase';
 
 const Onboarding: React.FC = () => {
-  const { loginWithGoogle, loginWithEmail, registerWithEmail } = useAuth();
+  const { loginWithGoogle, loginWithEmail, registerWithEmail, startDemo } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   
@@ -124,6 +124,26 @@ const Onboarding: React.FC = () => {
         <button onClick={() => { setError(null); setMode('login'); }} className="font-bold text-moss hover:underline cursor-pointer">
           Log in
         </button>
+      </p>
+
+      <div className="w-full flex items-center gap-3 mt-8 mb-4" aria-hidden="true">
+        <div className="h-px flex-1 bg-moss/10" />
+        <span className="text-[10px] font-bold uppercase tracking-widest text-stone/40">or</span>
+        <div className="h-px flex-1 bg-moss/10" />
+      </div>
+
+      {/* The demo runs entirely in the browser: no account, no Firebase, no AI calls. */}
+      <button
+        id="try-demo-btn"
+        onClick={() => { setError(null); startDemo?.(); }}
+        disabled={loading}
+        className="w-full flex items-center justify-center gap-3 bg-transparent text-moss border-2 border-moss/20 hover:bg-moss/5 font-bold py-3.5 px-6 rounded-2xl transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+      >
+        <Eye size={20} />
+        Try the Demo
+      </button>
+      <p className="mt-2 text-xs text-stone/50 text-center">
+        No account needed. Explore a sample garden; nothing is saved.
       </p>
     </>
   );
